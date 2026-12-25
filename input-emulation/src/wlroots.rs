@@ -342,7 +342,8 @@ impl XMods {
             let pressed_mask = match key {
                 scancode::Linux::KeyLeftShift | scancode::Linux::KeyRightShift => XMods::ShiftMask,
                 scancode::Linux::KeyLeftCtrl | scancode::Linux::KeyRightCtrl => XMods::ControlMask,
-                scancode::Linux::KeyLeftAlt | scancode::Linux::KeyRightAlt => XMods::Mod1Mask,
+                scancode::Linux::KeyLeftAlt => XMods::Mod1Mask,
+                scancode::Linux::KeyRightAlt => XMods::Mod5Mask,
                 scancode::Linux::KeyLeftMeta | scancode::Linux::KeyRightMeta => XMods::Mod4Mask,
                 _ => XMods::empty(),
             };
@@ -377,6 +378,104 @@ impl XMods {
     }
 
     fn mask_pressed(&self) -> XMods {
-        *self & (XMods::ShiftMask | XMods::ControlMask | XMods::Mod1Mask | XMods::Mod4Mask)
+        *self
+            & (XMods::ShiftMask
+                | XMods::ControlMask
+                | XMods::Mod1Mask
+                | XMods::Mod4Mask
+                | XMods::Mod5Mask)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::XMods;
+    use input_event::{KeyboardEvent, scancode};
+
+    #[test]
+    fn right_alt_synthesizes_mod5() {
+        let mut mods = XMods::empty();
+
+        assert!(mods.update_by_key_event(scancode::Linux::KeyRightAlt as u32, 1));
+        assert!(mods.contains(XMods::Mod5Mask));
+        assert!(!mods.contains(XMods::Mod1Mask));
+        assert!(mods.mask_pressed().contains(XMods::Mod5Mask));
+
+        assert!(mods.update_by_key_event(scancode::Linux::KeyRightAlt as u32, 0));
+        assert!(!mods.contains(XMods::Mod5Mask));
+    }
+
+    #[test]
+    fn forwarded_mod5_survives_mask_pressed() {
+        let mut mods = XMods::empty();
+        mods.update_by_mods_event(KeyboardEvent::Modifiers {
+            depressed: XMods::Mod5Mask.bits(),
+            latched: 0,
+            locked: 0,
+            group: 0,
+        });
+        assert!(mods.mask_pressed().contains(XMods::Mod5Mask));
+
+        mods.update_by_mods_event(KeyboardEvent::Modifiers {
+            depressed: (XMods::Mod5Mask | XMods::ShiftMask).bits(),
+            latched: 0,
+            locked: 0,
+            group: 0,
+        });
+        let pressed = mods.mask_pressed();
+        assert!(pressed.contains(XMods::Mod5Mask));
+        assert!(pressed.contains(XMods::ShiftMask));
+    }
+
+    #[test]
+    fn existing_modifier_mappings_preserved() {
+        for key in [
+            scancode::Linux::KeyLeftShift,
+            scancode::Linux::KeyRightShift,
+        ] {
+            let mut mods = XMods::empty();
+            assert!(mods.update_by_key_event(key as u32, 1));
+            assert!(mods.contains(XMods::ShiftMask));
+            assert!(mods.update_by_key_event(key as u32, 0));
+            assert!(!mods.contains(XMods::ShiftMask));
+        }
+
+        for key in [scancode::Linux::KeyLeftCtrl, scancode::Linux::KeyRightCtrl] {
+            let mut mods = XMods::empty();
+            assert!(mods.update_by_key_event(key as u32, 1));
+            assert!(mods.contains(XMods::ControlMask));
+            assert!(mods.update_by_key_event(key as u32, 0));
+            assert!(!mods.contains(XMods::ControlMask));
+        }
+
+        let mut mods = XMods::empty();
+        assert!(mods.update_by_key_event(scancode::Linux::KeyLeftAlt as u32, 1));
+        assert!(mods.contains(XMods::Mod1Mask));
+        assert!(!mods.contains(XMods::Mod5Mask));
+        assert!(mods.update_by_key_event(scancode::Linux::KeyLeftAlt as u32, 0));
+        assert!(!mods.contains(XMods::Mod1Mask));
+
+        for key in [scancode::Linux::KeyLeftMeta, scancode::Linux::KeyRightMeta] {
+            let mut mods = XMods::empty();
+            assert!(mods.update_by_key_event(key as u32, 1));
+            assert!(mods.contains(XMods::Mod4Mask));
+            assert!(mods.update_by_key_event(key as u32, 0));
+            assert!(!mods.contains(XMods::Mod4Mask));
+        }
+
+        let mut mods = XMods::empty();
+        assert!(mods.update_by_key_event(scancode::Linux::KeyCapsLock as u32, 1));
+        assert!(!mods.contains(XMods::LockMask));
+        assert!(mods.update_by_key_event(scancode::Linux::KeyCapsLock as u32, 0));
+        assert!(mods.contains(XMods::LockMask));
+        assert!(mods.update_by_key_event(scancode::Linux::KeyCapsLock as u32, 1));
+        assert!(mods.update_by_key_event(scancode::Linux::KeyCapsLock as u32, 0));
+        assert!(!mods.contains(XMods::LockMask));
+
+        let mut mods = XMods::empty();
+        assert!(!mods.update_by_key_event(scancode::Linux::KeyA as u32, 1));
+        assert_eq!(mods, XMods::empty());
+        assert!(!mods.update_by_key_event(scancode::Linux::KeyA as u32, 0));
+        assert_eq!(mods, XMods::empty());
     }
 }
