@@ -192,7 +192,9 @@ sha256sums=('SKIP')
 
 build() {
   cd "\$srcdir/\$pkgname"
-  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=/usr/lib -DCMAKE_BUILD_TYPE=Release
+  # BUILD_TESTING=OFF: upstream's xdph_tests target fails to link against the
+  # system gtest (1.18) and the tests are not needed for the fix
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBEXECDIR=/usr/lib -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
   cmake --build build -j"\$(nproc)"
 }
 

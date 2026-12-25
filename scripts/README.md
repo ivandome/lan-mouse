@@ -75,6 +75,7 @@ sessions on close`) is still open and was **not** the merged fix.
 | Topic | Behavior |
 |---|---|
 | package | `xdg-desktop-portal-hyprland 1.5.0-99`, source pinned to the fix commit over git, built with `makepkg` |
+| build flags | `-DBUILD_TESTING=OFF`: upstream's `xdph_tests` target (added after v1.5.0) fails to link against the system gtest 1.18 on Arch, and the tests are not needed for the fix |
 | `pkgrel=99` | keeps pacman from replacing the local build with future rebuilds of `1.5.0`; a real `1.5.1` wins by `pkgver` |
 | dependencies | installs only the missing build dependencies with `sudo pacman -S --needed` |
 | prompts | asks before installing dependencies, before building/installing, and before restarting the portal |
